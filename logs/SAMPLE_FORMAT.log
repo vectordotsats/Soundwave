@@ -1,0 +1,41 @@
+════════════════════════════════════════════════════════════════════════
+SOLANA SMART TX STACK — LIFECYCLE LOG
+run: SAMPLE_FORMAT
+cluster: mainnet-beta (SAMPLE — synthetic data)
+started: 2026-06-18T20:52:05.767Z
+════════════════════════════════════════════════════════════════════════
+────────────────────────────────────────────────────────────────────────
+TX tx-SAMPLE-success   final=finalized
+  landed slot: 290134551
+  signature:   bundle-abc123
+  attempt #1  tip=52000 lamports  bundle=bundle-abc123
+    blockhash: 9xQeWvG...SAMPLE
+    submitted  @ 2026-06-18T20:52:05.780Z  slot=290134549  src=stack
+    processed  @ 2026-06-18T20:52:06.200Z  slot=290134551  src=jito-stream
+    confirmed  @ 2026-06-18T20:52:06.960Z  slot=290134553  src=yellowstone-stream
+    finalized  @ 2026-06-18T20:52:19.680Z  slot=290134585  src=yellowstone-stream
+    latency: submit→processed=420ms  processed→confirmed=760ms  confirmed→finalized=12720ms
+────────────────────────────────────────────────────────────────────────
+TX tx-SAMPLE-faultrecovery   final=confirmed   [FAULT INJECTED]
+  landed slot: 290134640
+  signature:   bundle-def456
+  attempt #1  tip=50000 lamports  bundle=bundle-zzz000
+    blockhash: BOGUS-injected-nonexistent-SAMPLE
+    submitted  @ 2026-06-18T20:52:05.780Z  slot=290134600  src=stack
+    failed     @ 2026-06-18T20:52:50.780Z  slot=290134630  src=jito-stream
+    FAILURE: expired_blockhash  retryable=true  raw="Dropped: BlockhashExpired"
+    AGENT: diagnosed=expired_blockhash conf=0.92 retry=true refreshBlockhash=true newTip=61000 wait=false
+    AGENT REASONING: The bundle was dropped with a BlockhashExpired reason and the blockhash age exceeded the ~150-slot window, so the same hash can never land — a fresh blockhash is mandatory. Landing odds were otherwise fine, so I keep the tip near the p75 of the live floor (61,000 lamports) rather than overpaying.
+  attempt #2  tip=61000 lamports  bundle=bundle-def456
+    blockhash: Fk2mР... refreshed-SAMPLE
+    submitted  @ 2026-06-18T20:52:50.980Z  slot=290134638  src=stack
+    processed  @ 2026-06-18T20:52:51.430Z  slot=290134640  src=jito-stream
+    confirmed  @ 2026-06-18T20:52:52.280Z  slot=290134642  src=yellowstone-stream
+    latency: submit→processed=450ms  processed→confirmed=850ms
+
+════════════════════════════════════════════════════════════════════════
+CAMPAIGN SUMMARY  —  2 submissions
+  landed (confirmed/finalized): 2
+  failed:                       0
+  files: logs/SAMPLE_FORMAT.jsonl
+════════════════════════════════════════════════════════════════════════

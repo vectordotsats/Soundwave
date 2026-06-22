@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+*.log
+logs/*.jsonl
+logs/*.log
+!logs/.gitkeep
+!logs/SAMPLE_FORMAT.log
+!logs/SAMPLE_FORMAT.jsonl
+keypair.json
+*.keypair.json

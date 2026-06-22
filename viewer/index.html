@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Smart TX Stack — Lifecycle Log Viewer</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#11161f; --panel2:#161c28; --line:#222b3a;
+    --txt:#e6edf3; --muted:#8b97a7; --accent:#4da3ff; --accent2:#a07bff;
+    --ok:#3fb950; --warn:#d29922; --bad:#f85149; --chip:#1f2733;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  header{padding:20px 24px;border-bottom:1px solid var(--line);background:var(--panel)}
+  h1{margin:0;font-size:18px;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:12px;margin-top:4px}
+  .wrap{max-width:1080px;margin:0 auto;padding:24px}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+  .btn{background:var(--accent);color:#04101f;border:0;padding:8px 14px;border-radius:8px;font-weight:600;cursor:pointer}
+  .btn.alt{background:var(--chip);color:var(--txt);border:1px solid var(--line)}
+  .drop{flex:1;min-width:260px;border:1px dashed var(--line);border-radius:10px;padding:12px 14px;color:var(--muted);text-align:center}
+  .drop.drag{border-color:var(--accent);color:var(--accent)}
+  select{background:var(--chip);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .stat .n{font-size:22px;font-weight:700}
+  .stat .l{color:var(--muted);font-size:12px;margin-top:2px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:16px;overflow:hidden}
+  .card h2{margin:0;padding:14px 16px;font-size:14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);background:var(--panel2)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid transparent}
+  .b-finalized{background:rgba(63,185,80,.14);color:var(--ok);border-color:rgba(63,185,80,.4)}
+  .b-confirmed{background:rgba(77,163,255,.14);color:var(--accent);border-color:rgba(77,163,255,.4)}
+  .b-failed{background:rgba(248,81,73,.14);color:var(--bad);border-color:rgba(248,81,73,.4)}
+  .b-fault{background:rgba(210,153,34,.14);color:var(--warn);border-color:rgba(210,153,34,.4)}
+  .body{padding:14px 16px}
+  .kv{color:var(--muted);font-size:12px}
+  .kv b{color:var(--txt);font-weight:600}
+  .attempt{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;background:var(--panel2)}
+  .attempt h3{margin:0 0 8px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600}
+  .lat{margin-top:8px;font-size:12px;color:var(--muted)}
+  .lat span{display:inline-block;background:var(--chip);border:1px solid var(--line);border-radius:6px;padding:2px 7px;margin:2px 6px 0 0;color:var(--txt)}
+  .fail{margin-top:10px;border-left:3px solid var(--bad);background:rgba(248,81,73,.07);padding:8px 12px;border-radius:0 8px 8px 0;font-size:12.5px}
+  .agent{margin-top:10px;border-left:3px solid var(--accent2);background:rgba(160,123,255,.08);padding:8px 12px;border-radius:0 8px 8px 0;font-size:12.5px}
+  .agent .head{color:var(--accent2);font-weight:700;margin-bottom:3px}
+  .empty{color:var(--muted);text-align:center;padding:60px 0}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Smart TX Stack — Lifecycle Log Viewer</h1>
+  <div class="sub">Read-only viewer for <span class="mono">logs/*.jsonl</span>. Slot numbers and signatures link to a Solana explorer for verification.</div>
+</header>
+<div class="wrap">
+  <div class="controls">
+    <button class="btn" id="pick">Open .jsonl…</button>
+    <button class="btn alt" id="sample">Load sample</button>
+    <div class="drop" id="drop">…or drag a <span class="mono">.jsonl</span> file here</div>
+    <select id="explorer" title="Explorer">
+      <option value="explorer">Solana Explorer</option>
+      <option value="solscan">Solscan</option>
+      <option value="solanafm">SolanaFM</option>
+    </select>
+    <input type="file" id="file" accept=".jsonl,.json,.log,text/plain" style="display:none" />
+  </div>
+  <div id="stats" class="stats" hidden></div>
+  <div id="out"><div class="empty">No log loaded. Click <b>Load sample</b> to preview the format, or open your own <span class="mono">logs/*.jsonl</span>.</div></div>
+</div>
+<footer>Generated by solana-smart-tx-stack · this file is static and offline</footer>
+
+<script>
+const SAMPLE = [
+{"txId":"tx-SAMPLE-success","cluster":"mainnet-beta (SAMPLE)","createdAt":1781815925780,"finalStage":"finalized","landedSlot":290134551,"landedSignature":"5Qн...replace-with-real","totalAttempts":1,"attempts":[{"attempt":1,"tipLamports":52000,"blockhash":"9xQeWvG...SAMPLE","signature":"5Qн...replace-with-real","bundleId":"bundle-abc123","stages":[{"stage":"submitted","at":1781815925780,"source":"stack","slot":290134549},{"stage":"processed","at":1781815926200,"source":"jito-stream","slot":290134551},{"stage":"confirmed","at":1781815926960,"source":"yellowstone-stream","slot":290134553},{"stage":"finalized","at":1781815939680,"source":"yellowstone-stream","slot":290134585}],"latency":{"submitToProcessedMs":420,"processedToConfirmedMs":760,"confirmedToFinalizedMs":12720,"submitToConfirmedMs":1180,"submitToFinalizedMs":13900}}]},
+{"txId":"tx-SAMPLE-faultrecovery","cluster":"mainnet-beta (SAMPLE)","createdAt":1781815925780,"faultInjected":true,"finalStage":"confirmed","landedSlot":290134640,"landedSignature":"3Fk...replace-with-real","totalAttempts":2,"attempts":[{"attempt":1,"tipLamports":50000,"blockhash":"BOGUS-injected","signature":"2Zz...bogus","bundleId":"bundle-zzz000","stages":[{"stage":"submitted","at":1781815925780,"source":"stack","slot":290134600},{"stage":"failed","at":1781815970780,"source":"jito-stream","slot":290134630,"note":"Dropped: BlockhashExpired"}],"latency":{},"failure":{"class":"expired_blockhash","raw":"Dropped: BlockhashExpired","retryable":true,"slot":290134630,"at":1781815970780},"agentDecision":{"shouldRetry":true,"refreshBlockhash":true,"newTipLamports":61000,"waitForLeaderWindow":false,"diagnosedCause":"expired_blockhash","confidence":0.92,"reasoning":"The bundle was dropped with a BlockhashExpired reason and the blockhash age exceeded the ~150-slot window, so the same hash can never land — a fresh blockhash is mandatory. Landing odds were otherwise fine, so I keep the tip near the p75 of the live floor (61,000 lamports) rather than overpaying."}},{"attempt":2,"tipLamports":61000,"blockhash":"Fk2m...refreshed","signature":"3Fk...replace-with-real","bundleId":"bundle-def456","stages":[{"stage":"submitted","at":1781815970980,"source":"stack","slot":290134638},{"stage":"processed","at":1781815971430,"source":"jito-stream","slot":290134640},{"stage":"confirmed","at":1781815972280,"source":"yellowstone-stream","slot":290134642}],"latency":{"submitToProcessedMs":450,"processedToConfirmedMs":850,"submitToConfirmedMs":1300}}]}
+];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function clusterParam(cluster){
+  const c = (cluster||"").toLowerCase();
+  if (c.includes("devnet")) return "devnet";
+  if (c.includes("testnet")) return "testnet";
+  return "mainnet";
+}
+function slotUrl(slot, cluster){
+  const net = clusterParam(cluster), ex = $("explorer").value;
+  if (ex === "solscan") return `https://solscan.io/block/${slot}` + (net!=="mainnet"?`?cluster=${net}`:"");
+  if (ex === "solanafm") return `https://solana.fm/block/${slot}` + (net!=="mainnet"?`?cluster=${net}-solana`:"");
+  return `https://explorer.solana.com/block/${slot}` + (net!=="mainnet"?`?cluster=${net}`:"");
+}
+function sigUrl(sig, cluster){
+  const net = clusterParam(cluster), ex = $("explorer").value;
+  if (ex === "solscan") return `https://solscan.io/tx/${sig}` + (net!=="mainnet"?`?cluster=${net}`:"");
+  if (ex === "solanafm") return `https://solana.fm/tx/${sig}` + (net!=="mainnet"?`?cluster=${net}-solana`:"");
+  return `https://explorer.solana.com/tx/${sig}` + (net!=="mainnet"?`?cluster=${net}`:"");
+}
+const slotLink = (slot, cluster) => slot==null ? "-" :
+  `<a href="${slotUrl(slot,cluster)}" target="_blank" rel="noopener" class="mono">${slot}</a>`;
+const looksLikeSig = (s) => typeof s==="string" && /^[1-9A-HJ-NP-Za-km-z]{80,}$/.test(s);
+function sigLink(sig, cluster){
+  if (!sig) return "-";
+  return looksLikeSig(sig)
+    ? `<a href="${sigUrl(sig,cluster)}" target="_blank" rel="noopener" class="mono">${esc(sig.slice(0,10))}…</a>`
+    : `<span class="mono">${esc(sig.slice(0,16))}…</span>`;
+}
+
+function badge(stage){
+  const m = {finalized:"b-finalized",confirmed:"b-confirmed",failed:"b-failed"};
+  return `<span class="badge ${m[stage]||"b-confirmed"}">${esc(stage)}</span>`;
+}
+
+function renderAttempt(a, cluster){
+  const rows = (a.stages||[]).map(s =>
+    `<tr><td>${esc(s.stage)}</td><td class="mono">${new Date(s.at).toISOString()}</td><td>${slotLink(s.slot,cluster)}</td><td>${esc(s.source||"")}</td></tr>`
+  ).join("");
+  const L = a.latency||{};
+  const lat = [
+    L.submitToProcessedMs!=null?`submit→processed ${L.submitToProcessedMs}ms`:null,
+    L.processedToConfirmedMs!=null?`processed→confirmed ${L.processedToConfirmedMs}ms`:null,
+    L.confirmedToFinalizedMs!=null?`confirmed→finalized ${L.confirmedToFinalizedMs}ms`:null,
+  ].filter(Boolean).map(x=>`<span>${x}</span>`).join("");
+  const fail = a.failure ? `<div class="fail"><b>FAILURE:</b> ${esc(a.failure.class)} · retryable=${a.failure.retryable} · slot ${slotLink(a.failure.slot,cluster)}<br><span class="mono">${esc(a.failure.raw||"")}</span></div>` : "";
+  const ag = a.agentDecision ? `<div class="agent"><div class="head">AI AGENT · diagnosed ${esc(a.agentDecision.diagnosedCause)} · conf ${a.agentDecision.confidence}</div>retry=${a.agentDecision.shouldRetry} · refreshBlockhash=${a.agentDecision.refreshBlockhash} · newTip=${a.agentDecision.newTipLamports} · wait=${a.agentDecision.waitForLeaderWindow}<br><i>${esc(a.agentDecision.reasoning||"")}</i></div>` : "";
+  return `<div class="attempt">
+    <h3>attempt #${a.attempt} <span class="kv">tip <b>${a.tipLamports}</b> lamports</span> <span class="kv">sig ${sigLink(a.signature,cluster)}</span> <span class="kv">bundle <b class="mono">${esc(a.bundleId||"-")}</b></span></h3>
+    <table><thead><tr><th>stage</th><th>time (UTC)</th><th>slot</th><th>source</th></tr></thead><tbody>${rows}</tbody></table>
+    ${lat?`<div class="lat">${lat}</div>`:""}
+    ${fail}${ag}
+  </div>`;
+}
+
+function renderRecord(r){
+  const cluster = r.cluster;
+  const fault = r.faultInjected ? `<span class="badge b-fault">fault injected</span>` : "";
+  const attempts = (r.attempts||[]).map(a => renderAttempt(a, cluster)).join("");
+  return `<div class="card">
+    <h2><span class="mono">${esc(r.txId)}</span> ${badge(r.finalStage)} ${fault}
+      <span style="flex:1"></span><span class="kv">${esc(cluster||"")}</span></h2>
+    <div class="body">
+      <div class="kv">landed slot <b>${slotLink(r.landedSlot,cluster)}</b> · signature <b>${sigLink(r.landedSignature,cluster)}</b> · attempts <b>${r.totalAttempts}</b></div>
+      ${attempts}
+    </div>
+  </div>`;
+}
+
+function renderStats(recs){
+  const total = recs.length;
+  const landed = recs.filter(r=>["confirmed","finalized"].includes(r.finalStage)).length;
+  const failed = recs.filter(r=>r.finalStage==="failed").length;
+  const faults = recs.filter(r=>r.faultInjected).length;
+  const confDeltas = [];
+  recs.forEach(r=>(r.attempts||[]).forEach(a=>{ if(a.latency&&a.latency.processedToConfirmedMs!=null) confDeltas.push(a.latency.processedToConfirmedMs);}));
+  const median = confDeltas.length ? confDeltas.sort((x,y)=>x-y)[Math.floor(confDeltas.length/2)] : null;
+  const cells = [
+    ["Submissions", total],
+    ["Landed", landed],
+    ["Failed", failed],
+    ["Fault-injected", faults],
+    ["Median processed→confirmed", median!=null?median+" ms":"—"],
+  ];
+  $("stats").hidden = false;
+  $("stats").innerHTML = cells.map(([l,n])=>`<div class="stat"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
+}
+
+function load(text){
+  const recs = [];
+  text.split(/\r?\n/).forEach(line=>{
+    const t = line.trim();
+    if(!t) return;
+    try{ recs.push(JSON.parse(t)); }catch(e){ /* skip non-JSON lines */ }
+  });
+  if(!recs.length){ $("out").innerHTML = `<div class="empty">No valid JSONL records found in that file.</div>`; $("stats").hidden=true; return; }
+  renderStats(recs);
+  $("out").innerHTML = recs.map(renderRecord).join("");
+}
+
+$("pick").onclick = ()=>$("file").click();
+$("sample").onclick = ()=>load(SAMPLE.map(r=>JSON.stringify(r)).join("\n"));
+$("file").onchange = (e)=>{ const f=e.target.files[0]; if(f){ const fr=new FileReader(); fr.onload=()=>load(String(fr.result)); fr.readAsText(f);} };
+$("explorer").onchange = ()=>{ const f=$("file").files[0]; /* re-render keeps current data */ };
+const drop=$("drop");
+["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("drag");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("drag");}));
+drop.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f){ const fr=new FileReader(); fr.onload=()=>load(String(fr.result)); fr.readAsText(f);} });
+</script>
+</body>
+</html>
